@@ -1,0 +1,2097 @@
+getgenv().hvh = {
+    Main = {
+        Type = "FOV",
+        TargetAim = false,
+        Part = "Head",
+        Keybinds = "C",
+        Predictions = 0;
+        Resolver = false;
+        RemoveFireRate = false;
+        RemoveRecoil = false;
+        RemoveJumpCooldown = false;
+        View = false;
+        Aimbot = false;
+        AimbotPred = 0.12;
+        AimbotParts = "HumanoidRootPart";
+        Smoothness = 1;
+        AimbotKeybind = "C";
+        LookAt = false;
+        Aug = true;
+    };
+
+    Visuals = {
+        Circle = false;
+        CircleColor = Color3.fromRGB(255, 255, 255);
+        Tracer = false;
+        TracerColor = Color3.fromRGB(255, 255, 255);
+    };
+
+    HitDetections = {
+        Info = false;
+    };
+
+    CustomSounds = {
+        Method = "Damage"; 
+        Enabled = false;
+        Type = "Neverlose";
+        Volume = 100;
+    };
+
+    World = {};
+
+    HitChams = {
+       Method = "BasePart"; --// Clone
+       Enabled = false;
+       Rainbow = false;
+       Duration = 5;
+       Color = Color3.fromRGB(111, 111, 111);
+    };
+   
+    ToolChams = {
+        Enabled = false;
+        Color = Color3.fromRGB(255, 255, 255);
+        Rainbow = false;
+        Material = "ForceField";
+    };
+
+    Desyncs = {};
+
+    Player = {
+        Enabled = false;
+        CFrameMethod = "Flight"; -- Flight, Speed
+        CFrameSpeed = 1;
+        Keybind = "V";
+
+        ForceField = false;
+        ForceFieldColor = Color3.fromRGB(255,255,255);
+        TargetStrafe = false;
+        TargetStrafeKeybind = "X";
+        TargetStrafeRadius = 7;
+        TargetStrafeSpeed = 2;
+    };
+
+    Esp = {
+        Enabled = false;
+        ShowBox = false;
+        ShowCornerBox = false;
+        ShowFill = false;
+        ShowFillGradient = false;
+        ShowHolographic = false;
+        ShowName = false;
+        ShowHealth = false;
+        ShowArmor = false;
+        ShowDistance = false;
+        ShowTool = false;
+        SelfEsp = false;
+        FillColor = Color3.fromRGB(255, 0, 0);
+        FillGradientColor1 = Color3.fromRGB(255, 0, 0);
+        FillGradientColor2 = Color3.fromRGB(0, 255, 0);
+        HolographicColor = Color3.fromRGB(0, 255, 255);
+        BoxColor = Color3.fromRGB(255, 255, 255);
+        BoxOutlineColor = Color3.fromRGB(0, 0, 0);
+        HealthColor = Color3.fromRGB(0, 255, 0);
+        ArmorColor = Color3.fromRGB(0, 0, 255);
+        NameColor = Color3.fromRGB(255, 255, 255);
+        DistanceColor = Color3.fromRGB(255, 255, 255);
+        ToolColor = Color3.fromRGB(255, 255, 255);
+    };
+
+    Checks = {
+        AntiStomp = false;
+        AntiStompKeybind = "Z";
+        AntiStompDelay = 2
+
+    };
+};
+
+if (not LPH_OBFUSCATED) then
+    LPH_NO_VIRTUALIZE = function(...) return (...) end;
+    LPH_JIT_MAX = function(...) return (...) end;
+    LPH_JIT_ULTRA = function(...) return (...) end;
+end
+
+setfpscap(25000)
+
+
+local HeartbeatConn
+
+local PreSimulationConn
+
+local PostSimulationConn
+
+local cloneref = getgenv().cloneref or function(...) return ... end
+
+local Game = cloneref(Game)
+
+local Players = Game:GetService("Players");
+
+local Camera = Game:GetService("Workspace").CurrentCamera;
+
+local UserInputService = Game:GetService("UserInputService");
+
+local LocalPlayer = Players.LocalPlayer;
+
+local LocalCharacter = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait();
+
+local LocalHumanoid = LocalCharacter:FindFirstChildOfClass("Humanoid") or LocalCharacter:WaitForChild("Humanoid", 1e9);
+
+local LocalRootPart = LocalHumanoid and LocalHumanoid.RootPart or LocalCharacter:WaitForChild("HumanoidRootPart", 1e9);
+
+local Mouse = LocalPlayer:GetMouse();
+
+local r_s = Game:GetService("RunService");
+
+local Workspace = Game:GetService("Workspace")
+
+local renderStepped = r_s.RenderStepped;
+
+local vector3 = Vector3;
+
+local vector2 = Vector2;
+
+LocalPlayer.CharacterAdded:Connect(function(Character)
+    LocalCharacter = Character
+    LocalHumanoid = LocalCharacter:FindFirstChildOfClass("Humanoid") or LocalCharacter:WaitForChild("Humanoid", 1e9)
+    LocalRootPart = LocalHumanoid and LocalHumanoid.RootPart or LocalCharacter:WaitForChild("HumanoidRootPart", 1e9)
+end)
+
+
+Utility = {
+    Aimbot = nil;
+    Target = nil;
+    func = {};
+    connect = {};
+    draw = {};
+    connections={};
+    prevammo = {};
+    prevhealth = {};
+    MaxDistances = {};
+    SpeedKeybindhandling = false;
+    TargetStrafeActive = false;
+    TargetStrafeDirection = 1;
+    lockedTarget = nil;
+    TargetStrafeRandomMode = false;
+    TargetStrafeRandomisation = 5;
+    AntiStomp = false;
+    firing = false;
+};
+
+local blunt = Drawing.new("Circle")
+blunt.Radius = 500
+blunt.Transparency = 1
+blunt.Thickness = 0.2
+blunt.Visible =false
+blunt.Color = Color3.new(1.000000, 1.000000, 1.000000)
+blunt.ZIndex = 999999
+blunt.Filled = false
+
+Utility.func.ForceField = function()
+    if not LocalCharacter or not LocalHumanoid or not LocalRootPart then return end
+    for i, v in pairs(LocalCharacter:GetDescendants()) do
+        if v:IsA("BasePart") then
+            if getgenv().hvh.Player.ForceField then
+                v.Material = Enum.Material.ForceField
+                v.Color = getgenv().hvh.Player.ForceFieldColor
+            else
+                v.Material = Enum.Material.SmoothPlastic
+                v.Color = getgenv().hvh.Player.ForceFieldColor
+            end
+        end
+    end
+end
+
+Utility.func.ToolChams = function()
+    if not LocalCharacter then return end
+    local tool = LocalCharacter:FindFirstChildWhichIsA("Tool")
+    if tool and getgenv().hvh.ToolChams.Enabled then
+        for _, part in pairs(tool:GetDescendants()) do
+            if part:IsA("BasePart") or part:IsA("MeshPart") then
+                part.Material = Enum.Material[getgenv().hvh.ToolChams.Material]
+                if getgenv().hvh.ToolChams.Rainbow then
+                    part.Color = Utility:GAYFLAG()
+                else
+                    part.Color = getgenv().hvh.ToolChams.Color
+                end
+            end
+        end
+    end
+end
+
+
+
+Utility.activation = function(tool)
+    tool:Activate()
+end
+
+UserInputService.InputBegan:Connect(function(inp)
+    if inp.UserInputType == Enum.UserInputType.MouseButton1 then
+        local tool = LocalCharacter:FindFirstChildWhichIsA("Tool") 
+        if getgenv().hvh.Main.Aug and tool and not Utility.firing then
+            Utility.firing = true
+
+            while Utility.firing do
+                Utility.activation(tool)
+                task.wait(0)
+            end
+        end
+    end
+end)
+
+
+UserInputService.InputEnded:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        Utility.firing = false
+    end
+end)
+
+
+Utility.func.AntiStomp = function()
+    if not LocalCharacter or not LocalHumanoid or not LocalRootPart then return end
+    if getgenv().hvh.Checks.AntiStomp and Utility.AntiStomp then
+        for _, retard in pairs(LocalCharacter:GetDescendants()) do
+            if retard:IsA("BasePart") then
+                task.delay(getgenv().hvh.Checks.AntiStompDelay, function()
+                    retard:Destroy()
+                end)
+            end
+        end
+    end
+end
+
+
+
+
+
+Utility.func.Movement = function()
+    if not LocalCharacter or not LocalHumanoid or not LocalRootPart then return end
+    if getgenv().hvh.Player.TargetStrafe and Utility.TargetStrafeActive then
+        if not Utility.lockedTarget or not Utility.lockedTarget.Character or not Utility.lockedTarget.Character:FindFirstChild("HumanoidRootPart") then
+            Utility.lockedTarget = Utility.func.get_closest()
+        end
+        local target = Utility.lockedTarget
+        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            local targetPos = target.Character.HumanoidRootPart.Position
+            if Utility.TargetStrafeRandomMode then
+
+                local rand = Utility.TargetStrafeRandomisation or 5
+                local angle = math.random() * math.pi * 2
+                local radius = getgenv().hvh.Player.TargetStrafeRadius + (math.random() - 0.5) * rand
+                local height = (math.random() - 0.5) * rand * 0.5
+                local offset = Vector3.new(math.cos(angle) * radius, height, math.sin(angle) * radius)
+                local newPos = targetPos + offset
+                LocalRootPart.CFrame = CFrame.new(newPos, targetPos)
+                LocalHumanoid:Move(Vector3.new(0,0,0), false)
+            else
+                local radius = getgenv().hvh.Player.TargetStrafeRadius
+                local speed = getgenv().hvh.Player.TargetStrafeSpeed
+                local angle = tick() * speed * Utility.TargetStrafeDirection
+                local offset = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+                local newPos = targetPos + offset
+                LocalRootPart.CFrame = CFrame.new(newPos, targetPos)
+                LocalHumanoid:Move(Vector3.new(0,0,0), false)
+            end
+        end
+        return
+    else
+        Utility.lockedTarget = nil
+    end
+    if getgenv().hvh.Player.Enabled and Utility.SpeedKeybindhandling then
+        if getgenv().hvh.Player.CFrameMethod == "Speed" then
+            LocalRootPart.CFrame = LocalRootPart.CFrame + (LocalHumanoid.MoveDirection * getgenv().hvh.Player.CFrameSpeed)
+        elseif getgenv().hvh.Player.CFrameMethod == "Flight" then
+            local direction = vector3.new(0,0,0)
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                direction = direction + Camera.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                direction = direction - Camera.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                direction = direction - Camera.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                direction = direction + Camera.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                direction = direction + vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                direction = direction + vector3.new(0, -1, 0)
+            end
+
+            LocalRootPart.CFrame = LocalRootPart.CFrame + (direction * getgenv().hvh.Player.CFrameSpeed)
+            LocalRootPart.Velocity = direction * getgenv().hvh.Player.CFrameSpeed
+        end
+    end
+end
+
+
+UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+        if input.KeyCode == Enum.KeyCode[getgenv().hvh.Player.TargetStrafeRandomModeKeybind or "R"] then
+            Utility.TargetStrafeRandomMode = not Utility.TargetStrafeRandomMode
+        end
+    if gameProcessedEvent then return end
+
+    if input.KeyCode == Enum.KeyCode[getgenv().hvh.Player.Keybind] then
+        Utility.SpeedKeybindhandling = not Utility.SpeedKeybindhandling
+    end
+    if input.KeyCode == Enum.KeyCode[getgenv().hvh.Player.TargetStrafeKeybind] then
+        Utility.TargetStrafeActive = not Utility.TargetStrafeActive
+        if not Utility.TargetStrafeActive then Utility.lockedTarget = nil end
+    end
+    if input.KeyCode == Enum.KeyCode[getgenv().hvh.Player.TargetStrafeUnlockKeybind or "L"] then
+        Utility.lockedTarget = nil
+    end
+    if input.KeyCode == Enum.KeyCode.Q then
+        Utility.TargetStrafeDirection = -1
+    elseif input.KeyCode == Enum.KeyCode.E then
+        Utility.TargetStrafeDirection = 1
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
+    if gameProcessedEvent then return end
+
+    if input.KeyCode == Enum.KeyCode[getgenv().hvh.Checks.AntiStompKeybind] then
+        Utility.AntiStomp = not Utility.AntiStomp
+    end
+end)
+
+
+
+
+Utility.func.get_closest = LPH_NO_VIRTUALIZE(function()
+    local Target
+    local Closest = math.huge
+    for _, Player in pairs(Players:GetPlayers()) do
+        if Player ~= LocalPlayer and Player.Character and Player.Character:FindFirstChild("HumanoidRootPart") then
+            local PartPos, OnScreen = Camera:WorldToViewportPoint(Player.Character.HumanoidRootPart.Position)
+            local MouseLocation = UserInputService:GetMouseLocation()
+            local Magnitude = (Vector2.new(PartPos.X, PartPos.Y) - MouseLocation).Magnitude
+            if Magnitude < Closest and Magnitude <= blunt.Radius and OnScreen then
+                Target = Player
+                Closest = Magnitude
+            end
+        end
+    end
+    return Target
+end)
+
+Utility.func.Future = function()
+    local Target
+
+    if getgenv().hvh.Main.Type == "FOV" then
+        Target = Utility.func.get_closest()
+    elseif getgenv().hvh.Main.Type == "Target" then
+        Target = Utility.Target
+    end
+
+    if getgenv().hvh.Main.TargetAim and Target and Target.Character then
+        local character = Target.Character
+        local bodyEffects = character:FindFirstChild("BodyEffects")
+        local KOd = bodyEffects and bodyEffects:FindFirstChild("K.O") and bodyEffects["K.O"].Value
+        local humanoid = character:FindFirstChild("Humanoid")
+        
+        if humanoid then
+            local Part = tostring(getgenv().hvh.Main.Part)
+            local TargetPart = Target.Character:FindFirstChild(Part)
+            local Prediction = tonumber(getgenv().hvh.Main.Predictions)
+
+            if Part and TargetPart and TargetPart.Position and TargetPart.Velocity and Prediction then
+                return TargetPart.Position + TargetPart.Velocity * Prediction
+            end
+        end
+    end
+end
+
+
+
+
+do
+    Utility.func.ViewTarget = function()
+        if getgenv().hvh.Main.View and Utility.Target and Utility.Target.Character then
+            Camera.CameraSubject = Utility.Target.Character.Humanoid
+        else
+            Camera.CameraSubject = LocalPlayer.Character.Humanoid
+        end
+    end
+
+    Utility.func.lookat = function()
+        local Target
+
+        if getgenv().hvh.Main.Type == "FOV" then
+            Target = Utility.func.get_closest()
+        elseif getgenv().hvh.Main.Type == "Target" then
+            Target = Utility.Target
+        end
+
+        if Target and Target.Character then
+            if getgenv().hvh.Main.LookAt then
+                LocalRootPart.CFrame = CFrame.new(
+                    LocalRootPart.CFrame.Position,
+                    Vector3.new(
+                        Target.Character.HumanoidRootPart.Position.X,
+                        LocalRootPart.CFrame.Position.Y,
+                        Target.Character.HumanoidRootPart.Position.Z
+                    )
+                )
+                LocalHumanoid.AutoRotate = false
+            else
+                LocalRootPart.CFrame = LocalRootPart.CFrame
+                LocalHumanoid.AutoRotate = true
+            end
+        end
+    end
+end
+
+
+
+
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return; end;
+   local keybind = getgenv().hvh.Main.AimbotKeybind
+   if getgenv().hvh.Main.Aimbot and Enum.KeyCode[keybind] and input.KeyCode == Enum.KeyCode[keybind] then
+        if Utility.Aimbot then
+            Utility.Aimbot = nil;
+        else
+            local Target = Utility.func.get_closest();
+            if Target then
+                Utility.Aimbot = Target;
+            end;
+        end;
+    end;
+end);
+
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return; end;
+    local keybind = getgenv().hvh.Main.Keybinds
+    if Enum.KeyCode[keybind] and input.KeyCode == Enum.KeyCode[keybind] then
+        if Utility.Target then
+            Utility.Target = nil;
+        else
+            local Target = Utility.func.get_closest();
+            if Target then
+                Utility.Target = Target;
+            end;
+        end;
+    end;
+end);
+
+
+Utility.draw.c = Drawing.new("Circle");
+Utility.draw.c.Thickness = 2;
+Utility.draw.c.NumSides = 100000;
+Utility.draw.c.Radius = 50;
+Utility.draw.c.Filled = false;
+Utility.draw.c.Color = Color3.fromRGB(1,1,1);
+Utility.draw.c.Visible = false;
+
+Utility.draw.t = Drawing.new("Line");
+Utility.draw.t.Thickness = 2;
+Utility.draw.t.Color = Color3.fromRGB(1,1,1);
+Utility.draw.t.Visible = false;
+Utility.draw.t.Transparency = 1
+
+
+
+Utility.func.AimBotFormula = function()
+    if Utility.Aimbot and Utility.Aimbot.Character then
+        local a = getgenv().hvh.Main.AimbotParts
+        local mainparts = Utility.Aimbot.Character:FindFirstChild(a)
+
+        if getgenv().hvh.Main.Aimbot and mainparts then
+            local endpoint = mainparts.Position + mainparts.Velocity * getgenv().hvh.Main.AimbotPred
+
+            local stuff = CFrame.new(Camera.CFrame.Position, endpoint)
+            Camera.CFrame = Camera.CFrame:Lerp(stuff, getgenv().hvh.Main.Smoothness, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut) 
+        end
+    end
+end
+
+Utility.func.lerp = function(v1, v2, alpha)
+    return v1 + (v2 - v1) * alpha;
+end;
+
+
+if game.PlaceId == 9825515356 then
+    r_s.PostSimulation:Connect(function()
+        local playerGui = game:GetService("Players").LocalPlayer.PlayerGui
+        local framework = playerGui:WaitForChild("Framework", math.huge)
+        
+        if framework then
+            local env = getsenv(framework)
+            if env and env._G then
+                local BIGNIGGER = Utility.func.Future()
+                if BIGNIGGER then
+                    env._G.MOUSE_POSITION = BIGNIGGER
+                end
+            end
+        end
+    end)
+end
+
+
+if game.PlaceId ~= 9825515356 and not string.find(identifyexecutor(), "Solara") and not string.find(identifyexecutor(), "Wave") and not string.find(identifyexecutor(), "Xeno") and not string.find(identifyexecutor(), "Synapse Z") then
+    local grm = getrawmetatable(game)
+    local MousePosChanger2 = nil
+    setreadonly(grm, false)
+    MousePosChanger2 = grm.__index
+    grm.__index = function(self, Index)
+        if not checkcaller() and self == Mouse then
+            if Index == "Hit" then
+                local EndPoint = Utility.func.Future()
+                if EndPoint then
+                    return CFrame.new(EndPoint)
+                end
+            elseif Index == "Target" and game.PlaceId == 2788229376 then
+                local EndPoint = Utility.func.Future()
+                if EndPoint then
+                    return CFrame.new(EndPoint)
+                end
+            end
+        end
+        return MousePosChanger2(self, Index)
+    end
+end
+
+
+
+
+local hitsounds = {
+    ["RIFK7"] = "rbxassetid://9102080552",
+    ["Bubble"] = "rbxassetid://9102092728",
+    ["Minecraft"] = "rbxassetid://5869422451",
+    ["Cod"] = "rbxassetid://160432334",
+    ["Bameware"] = "rbxassetid://6565367558",
+    ["Neverlose"] = "rbxassetid://6565370984",
+    ["Gamesense"] = "rbxassetid://4817809188",
+    ["Rust"] = "rbxassetid://6565371338",
+    ["UWU"] = "rbxassetid://8323804973",
+    ["Bat"] = "rbxassetid://4529474217",
+    ["Lazer"] = "rbxassetid://1624609598",
+    ["Fatality"] = "rbxassetid://115982072912004",
+    ["XP"] = "rbxassetid://80611228518495"
+
+}
+
+Utility.func.Sounds = function()
+    local soundId = hitsounds[getgenv().hvh.CustomSounds.Type]
+    if soundId then
+        local sound = Instance.new("Sound")
+        sound.SoundId = soundId
+        sound.Volume = getgenv().hvh.CustomSounds.Volume
+        sound.Parent = Workspace
+        sound:Play()
+        sound.Ended:Connect(function()
+            sound:Destroy()
+        end)
+    end
+end
+
+Utility.func.TrackPlayersAmmo = function()
+    local Player = game.Players.LocalPlayer
+    
+    local Guns = Player.Character and Player.Character:FindFirstChildWhichIsA("Tool")
+    if Guns and Guns:FindFirstChild("Ammo") then
+        Utility.prevammo[Guns.Name] = Utility.prevammo[Guns.Name] or Guns.Ammo.Value
+
+        local newammo = Guns.Ammo.Value
+        local prevammo = Utility.prevammo[Guns.Name]
+
+        if newammo < prevammo then
+            if getgenv().hvh.CustomSounds.Enabled and getgenv().hvh.CustomSounds.Method == "Ammo" then
+                Utility.func.Sounds()
+            end
+
+            Utility.prevammo[Guns.Name] = newammo
+        end
+    end
+end
+
+
+function Utility:GAYFLAG()
+local tick = tick()
+return Color3.fromHSV((tick % 1), 1, 1)
+end
+
+function Utility:Hitchams(Player)
+    for _, Index in pairs(Player.Character:GetChildren()) do
+        if Index.Name ~= "HumanoidRootPart" and Index:IsA("BasePart") then
+            local Part = Instance.new("Part")
+            Part.Name = Index.Name .. "Grah"
+            Part.Parent = Workspace
+            Part.Material = Enum.Material.Neon
+            Part.Transparency = 0
+            Part.Anchored = true
+            Part.Size = Index.Size
+            Part.CFrame = Index.CFrame
+            Part.CanCollide = false
+            
+            if getgenv().hvh.HitChams.Enabled then
+                if getgenv().hvh.HitChams.Rainbow then
+                    Part.Color = Utility:GAYFLAG()
+                else
+                    Part.Color = getgenv().hvh.HitChams.Color
+                end
+            end
+            
+            task.delay(getgenv().hvh.HitChams.Duration, function()
+                Part:Destroy()
+            end)
+        end
+    end
+end
+
+function Utility:Clone(player)
+    player.Character.Archivable = true
+    local latest_character = player.Character:Clone()
+    latest_character.Parent = Workspace
+    player.Character.Archivable = false
+
+    for _, Parts in pairs(latest_character:GetChildren()) do
+        if Parts:IsA("MeshPart") then
+            Parts.Anchored = true
+            Parts.CanCollide = false
+            Parts.Transparency = 0
+            Parts.Material = Enum.Material.Neon
+
+            if getgenv().hvh.HitChams.Rainbow then
+                Parts.Color = Utility:GAYFLAG()
+            else
+                Parts.Color = getgenv().hvh.HitChams.Color
+            end
+        else
+            if Parts.Name ~= "HumanoidRootPart" then
+                Parts:Destroy()
+            end
+        end
+
+        if Parts.Name == "Head" then
+            local faces = Parts:FindFirstChild("face")
+            if faces then
+                faces:Destroy()
+            end
+        end
+    end
+
+    task.delay(getgenv().hvh.HitChams.Duration, function()
+        if latest_character and latest_character.Parent then
+            latest_character:Destroy()
+        end
+    end)
+end
+
+
+Utility.autostomp = function()
+Game:GetService("ReplicatedStorage").MainEvent:FireServer("Stomp")
+end
+
+local HitText = Drawing.new("Text")
+HitText.Visible = false
+HitText.Center = true
+HitText.Outline = true
+HitText.Size = 20
+HitText.Color = Color3.new(1, 1, 1)
+HitText.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y - 230)
+HitText.Font = 1
+
+Utility.func.TrackPlayerHealth = LPH_NO_VIRTUALIZE(function()
+    local Target = nil
+
+    if getgenv().hvh.Main.Type == "FOV" then
+        Target = Utility.func.get_closest()
+    elseif getgenv().hvh.Main.Type == "Target" then
+        Target = Utility.Target
+    end
+
+    if Target and Target.Character then
+        local humanoid = Target.Character:FindFirstChild("Humanoid")
+        local distance = (Target.Character.HumanoidRootPart.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+
+        if humanoid and distance <= 150 then
+            local currentHealth = humanoid.Health
+
+            if not Utility.prevhealth[Target.Name] then
+                Utility.prevhealth[Target.Name] = currentHealth
+            end
+
+            local prevHealth = Utility.prevhealth[Target.Name]
+
+            if currentHealth < prevHealth then
+                if getgenv().hvh.HitChams.Enabled then
+                    if getgenv().hvh.HitChams.Method == "Clone" then
+                        Utility:Clone(Target)
+                    elseif getgenv().hvh.HitChams.Method == "BasePart" then
+                        Utility:Hitchams(Target)
+                    end
+                end
+
+                if getgenv().hvh.CustomSounds.Enabled and getgenv().hvh.CustomSounds.Method == "Damage" then
+                    Utility.func.Sounds()
+                end
+
+                if getgenv().hvh.HitDetections.Info then
+                    local dmg = prevHealth - currentHealth
+                    HitText.Text = "(Hit Detected) > " .. tostring(dmg)
+                    HitText.Transparency = 1
+                    HitText.Visible = true
+
+                    task.spawn(function()
+                        wait(0.5)
+                        for i = 1, 10 do
+                            HitText.Transparency = HitText.Transparency - 0.1
+                            wait(0.05)
+                        end
+                        HitText.Visible = false
+                    end)
+                end
+            end
+
+            Utility.prevhealth[Target.Name] = currentHealth
+        end
+    end
+end)
+
+
+Utility.autoreload = function()
+    if autoReloadEnabled and LocalCharacter and LocalRootPart and LocalHumanoid then
+        local tool = LocalCharacter:FindFirstChildWhichIsA("Tool")
+        if tool then
+            local ammo = tool:FindFirstChild("Ammo")
+            if ammo and (ammo:IsA("IntValue") or ammo:IsA("NumberValue")) and ammo.Value <= 0 then
+                Game:GetService("ReplicatedStorage").MainEvent:FireServer("Reload", tool)
+            end
+        end
+    end
+end
+
+Utility.func.RemoveFireRate = LPH_NO_VIRTUALIZE(function()
+    if game.PlaceId == 2788229376 and (getgenv().hvh.Main.RemoveFireRate or getgenv().hvh.Main.RemoveRecoil) and LocalCharacter and LocalCharacter:FindFirstChildOfClass("Tool") and LocalCharacter:FindFirstChildOfClass("Tool"):FindFirstChild("GunScript") then
+        for _, v in ipairs(getconnections(LocalCharacter:FindFirstChildOfClass("Tool").Activated)) do
+            if v.Function and type(v.Function) == "function" then
+                local funcinfo = debug.getinfo(v.Function)
+                if funcinfo then
+                    for i = 1, funcinfo.nups do
+                        local c, n = debug.getupvalue(v.Function, i)
+                        if type(c) == "number" then
+                            debug.setupvalue(v.Function, i, 0)
+                        end
+                    end
+                end
+            end
+        end
+        if getgenv().hvh.Main.RemoveRecoil then
+            local Gun = LocalCharacter:FindFirstChildOfClass("Tool")
+            if Gun and Gun:FindFirstChild("GunData") then
+                local Module = require(Gun:FindFirstChild("GunData"))
+                Module["recoil"] = 0
+            end
+        end
+    elseif (getgenv().hvh.Main.RemoveFireRate or getgenv().hvh.Main.RemoveRecoil) and game.PlaceId == 9825515356 and LocalCharacter and LocalHumanoid and LocalRootPart then
+        local Gun = LocalCharacter:FindFirstChildOfClass("Tool")
+        if Gun and Gun:FindFirstChild("GunData") then
+            local Module = require(Gun:FindFirstChild("GunData"))
+            Module["slowdown_time"] = 0
+            Module["cooldown"] = 0
+            if getgenv().hvh.Main.RemoveRecoil then
+                Module["recoil"] = 0
+            end
+        end
+    end
+end)
+
+Utility.func.RemoveJumpCooldown = LPH_NO_VIRTUALIZE(function()
+    if getgenv().hvh.Main.RemoveJumpCooldown then
+        if game.PlaceId == 2788229376 then
+            local bodyEffects = LocalPlayer:FindFirstChild("BodyEffects")
+            if bodyEffects then
+                local movement = bodyEffects:FindFirstChild("Movement")
+                if movement then
+                    pcall(function() movement:Destroy() end)
+                end
+            end
+        end
+        if LocalHumanoid then
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                LocalHumanoid.Jump = true
+            end
+        end
+    end
+end)
+
+local cache = {}
+local Esp = {
+    BoxOutlineColor = getgenv().hvh.Esp.BoxOutlineColor,
+    BoxColor = getgenv().hvh.Esp.BoxColor,
+    HealthOutlineColor = getgenv().hvh.Esp.BoxOutlineColor, -- Using same as box outline
+    HealthHighColor = getgenv().hvh.Esp.HealthColor,
+    ArmorOutlineColor = getgenv().hvh.Esp.BoxOutlineColor, -- Using same as box outline
+    ArmorColor = getgenv().hvh.Esp.ArmorColor,
+    CharSize = Vector2.new(4, 6),
+}
+
+Utility.func.create = function(class, properties)
+    local drawing = Drawing.new(class)
+    for property, value in pairs(properties) do
+        drawing[property] = value
+    end
+    return drawing
+end
+
+Utility.func.createEsp = LPH_NO_VIRTUALIZE(function(player)
+    local esp = {
+        boxOutline = Utility.func.create("Square", {Color = Esp.BoxOutlineColor, Thickness = 3, Filled = false}),
+        box = Utility.func.create("Square", {Color = Esp.BoxColor, Thickness = 1, Filled = false}),
+        cornerLines = {
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor}),
+            Utility.func.create("Line", {Thickness = 2, Color = Esp.BoxColor})
+        },
+        fillSquare = Utility.func.create("Square", {Color = Esp.FillColor, Thickness = 1, Filled = true, Transparency = 0.5}),
+        gradientSquare = Utility.func.create("Square", {Color = Esp.FillGradientColor1, Thickness = 1, Filled = true, Transparency = 0.5}),
+        holographicSquare = Utility.func.create("Square", {Color = Esp.HolographicColor, Thickness = 1, Filled = true, Transparency = 0.3}),
+        healthOutline = Utility.func.create("Square", {Thickness = 1, Color = Esp.HealthOutlineColor, Filled = true}),
+        health = Utility.func.create("Square", {Thickness = 1, Color = Esp.HealthHighColor, Filled = true}),
+        armorOutline = Utility.func.create("Square", {Thickness = 1, Color = Esp.ArmorOutlineColor, Filled = true}),
+        armor = Utility.func.create("Square", {Thickness = 1, Color = Esp.ArmorColor, Filled = true}),
+        healthText = Utility.func.create("Text", {Color = getgenv().hvh.Esp.HealthColor, Size = 12, Center = true, Font = 3}),
+        armorText = Utility.func.create("Text", {Color = getgenv().hvh.Esp.ArmorColor, Size = 12, Center = true, Font = 3}),
+        nameText = Utility.func.create("Text", {Color = getgenv().hvh.Esp.NameColor, Size = 12, Center = true, Font = 3}),
+        distanceText = Utility.func.create("Text", {Color = getgenv().hvh.Esp.DistanceColor, Size = 12, Center = true, Font = 3}),
+        toolText = Utility.func.create("Text", {Color = getgenv().hvh.Esp.ToolColor, Size = 12, Center = true, Font = 3})
+    }
+    cache[player] = esp
+end)
+
+Utility.func.removeEsp = function(player)
+    local esp = cache[player]
+    if not esp then return end
+    for _, drawing in pairs(esp) do
+        drawing:Remove()
+    end
+    cache[player] = nil
+end
+
+Utility.func.updateEsp = LPH_NO_VIRTUALIZE(function()
+    for player, esp in pairs(cache) do
+        local character = player.Character
+        if character then
+            local rootPart = character:FindFirstChild("HumanoidRootPart")
+            local head = character:FindFirstChild("Head")
+            local humanoid = character:FindFirstChild("Humanoid")
+            local bodyEffects = character:FindFirstChild("BodyEffects")
+            local armor = bodyEffects and bodyEffects:FindFirstChild("Armor")
+            local backpack = player:FindFirstChildOfClass("Backpack")
+            local tool = character:FindFirstChildWhichIsA('Tool')
+
+            if rootPart and head and humanoid and getgenv().hvh.Esp.Enabled then
+                local position, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
+                if onScreen then
+                    local hrp2D = Camera:WorldToViewportPoint(rootPart.Position)
+                    local charSize = (Camera:WorldToViewportPoint(rootPart.Position - Vector3.new(0, 1, 0)).Y - Camera:WorldToViewportPoint(rootPart.Position + Vector3.new(0, 3, 0)).Y) / 2
+                    local boxSize = Vector2.new(math.floor(charSize * 2.2), math.floor(charSize * 3.5)) 
+                    local boxPosition = Vector2.new(math.floor(hrp2D.X - charSize * 2.2 / 2), math.floor(hrp2D.Y - charSize * 3.5 / 2))
+
+                    if getgenv().hvh.Esp.ShowBox then
+                        esp.boxOutline.Size = boxSize
+                        esp.boxOutline.Position = boxPosition
+                        esp.boxOutline.Visible = true
+
+                        esp.box.Size = boxSize
+                        esp.box.Position = boxPosition
+                        esp.box.Visible = true
+                    else
+                        esp.box.Visible = false
+                        esp.boxOutline.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowCornerBox then
+                        local cornerLength = math.min(boxSize.X / 4, boxSize.Y / 4, 15) -- adaptive corner length
+                        -- Top-left corner
+                        esp.cornerLines[1].From = boxPosition
+                        esp.cornerLines[1].To = boxPosition + Vector2.new(cornerLength, 0)
+                        esp.cornerLines[1].Visible = true
+                        esp.cornerLines[2].From = boxPosition
+                        esp.cornerLines[2].To = boxPosition + Vector2.new(0, cornerLength)
+                        esp.cornerLines[2].Visible = true
+                        -- Top-right corner
+                        esp.cornerLines[3].From = boxPosition + Vector2.new(boxSize.X - cornerLength, 0)
+                        esp.cornerLines[3].To = boxPosition + Vector2.new(boxSize.X, 0)
+                        esp.cornerLines[3].Visible = true
+                        esp.cornerLines[4].From = boxPosition + Vector2.new(boxSize.X, 0)
+                        esp.cornerLines[4].To = boxPosition + Vector2.new(boxSize.X, cornerLength)
+                        esp.cornerLines[4].Visible = true
+                        -- Bottom-left corner
+                        esp.cornerLines[5].From = boxPosition + Vector2.new(0, boxSize.Y - cornerLength)
+                        esp.cornerLines[5].To = boxPosition + Vector2.new(0, boxSize.Y)
+                        esp.cornerLines[5].Visible = true
+                        esp.cornerLines[6].From = boxPosition + Vector2.new(0, boxSize.Y)
+                        esp.cornerLines[6].To = boxPosition + Vector2.new(cornerLength, boxSize.Y)
+                        esp.cornerLines[6].Visible = true
+                        -- Bottom-right corner
+                        esp.cornerLines[7].From = boxPosition + Vector2.new(boxSize.X - cornerLength, boxSize.Y)
+                        esp.cornerLines[7].To = boxPosition + Vector2.new(boxSize.X, boxSize.Y)
+                        esp.cornerLines[7].Visible = true
+                        esp.cornerLines[8].From = boxPosition + Vector2.new(boxSize.X, boxSize.Y - cornerLength)
+                        esp.cornerLines[8].To = boxPosition + Vector2.new(boxSize.X, boxSize.Y)
+                        esp.cornerLines[8].Visible = true
+                    else
+                        for _, line in ipairs(esp.cornerLines) do
+                            line.Visible = false
+                        end
+                    end
+
+                    if getgenv().hvh.Esp.ShowFill then
+                        esp.fillSquare.Size = boxSize
+                        esp.fillSquare.Position = boxPosition
+                        esp.fillSquare.Color = getgenv().hvh.Esp.FillColor
+                        esp.fillSquare.Transparency = 0.5
+                        esp.fillSquare.Visible = true
+                    else
+                        esp.fillSquare.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowFillGradient then
+                        -- Since Drawing doesn't support gradients, use a single color or approximate
+                        esp.gradientSquare.Size = boxSize
+                        esp.gradientSquare.Position = boxPosition
+                        esp.gradientSquare.Color = getgenv().hvh.Esp.FillGradientColor1
+                        esp.gradientSquare.Transparency = 0.5
+                        esp.gradientSquare.Visible = true
+                    else
+                        esp.gradientSquare.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowHolographic then
+                        esp.holographicSquare.Size = boxSize
+                        esp.holographicSquare.Position = boxPosition
+                        esp.holographicSquare.Color = getgenv().hvh.Esp.HolographicColor
+                        esp.holographicSquare.Transparency = 0.3
+                        esp.holographicSquare.Visible = true
+                    else
+                        esp.holographicSquare.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowHealth then
+                        local healthPercentage = humanoid.Health / humanoid.MaxHealth
+                        local healthBarHeight = boxSize.Y * healthPercentage
+                        local healthBarPosition = Vector2.new(boxPosition.X - 4, boxPosition.Y + boxSize.Y - healthBarHeight)
+
+                        esp.healthOutline.Size = Vector2.new(4, boxSize.Y)
+                        esp.healthOutline.Position = Vector2.new(boxPosition.X - 4, boxPosition.Y)
+                        esp.healthOutline.Visible = true
+
+                        esp.health.Size = Vector2.new(2, healthBarHeight)
+                        esp.health.Position = healthBarPosition
+                        esp.health.Visible = true
+
+                        esp.healthText.Visible = true
+                        esp.healthText.Outline = true
+                        esp.healthText.Position = Vector2.new(boxPosition.X - 30, boxPosition.Y - 5)
+                        esp.healthText.Text = math.floor(humanoid.Health)
+                        esp.healthText.Color = getgenv().hvh.Esp.HealthColor
+                    else
+                        esp.healthOutline.Visible = false
+                        esp.health.Visible = false
+                        esp.healthText.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowArmor and armor then
+                        local armorPercentage = armor.Value / 130
+                        local armorBarHeight = boxSize.Y * armorPercentage
+                        local armorBarPosition = Vector2.new(boxPosition.X - 10, boxPosition.Y + boxSize.Y - armorBarHeight)
+
+                        esp.armorOutline.Size = Vector2.new(4, boxSize.Y)
+                        esp.armorOutline.Position = Vector2.new(boxPosition.X - 10, boxPosition.Y)
+                        esp.armorOutline.Visible = true
+
+                        esp.armor.Size = Vector2.new(2, armorBarHeight)
+                        esp.armor.Position = armorBarPosition
+                        esp.armor.Visible = true
+
+                        esp.armorText.Visible = true
+                        esp.armorText.Outline = true
+                        esp.armorText.Text = math.floor(armor.Value)
+                        esp.armorText.Position = Vector2.new(boxPosition.X - 30, boxPosition.Y + 5)
+                        esp.armorText.Color = getgenv().hvh.Esp.ArmorColor
+                    else
+                        esp.armorOutline.Visible = false
+                        esp.armor.Visible = false
+                        esp.armorText.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowName then
+                        esp.nameText.Visible = true
+                        esp.nameText.Position = Vector2.new(boxPosition.X + boxSize.X / 2, boxPosition.Y - 15)
+                        esp.nameText.Text = player.DisplayName
+                        esp.nameText.Outline = true
+                        esp.nameText.Color = getgenv().hvh.Esp.NameColor
+                    else
+                        esp.nameText.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowDistance then
+                        local distance = math.floor((LocalRootPart.Position - rootPart.Position).Magnitude)
+                        esp.distanceText.Visible = true
+                        esp.distanceText.Position = Vector2.new(boxPosition.X + boxSize.X / 2, boxPosition.Y + boxSize.Y + 1)
+                        esp.distanceText.Text = "[ " .. distance .. " M ]"
+                        esp.distanceText.Outline = true
+                        esp.distanceText.Color = getgenv().hvh.Esp.DistanceColor
+                    else
+                        esp.distanceText.Visible = false
+                    end
+
+                    if getgenv().hvh.Esp.ShowTool then
+                        esp.toolText.Visible = true
+                        esp.toolText.Position = Vector2.new(boxPosition.X + boxSize.X / 2, boxPosition.Y + boxSize.Y + 10)
+                        esp.toolText.Text = tool and tool.Name or "none"
+                        esp.toolText.Outline = true
+                        esp.toolText.Color = getgenv().hvh.Esp.ToolColor
+                    else
+                        esp.toolText.Visible = false
+                    end
+                else
+                    for _, drawing in pairs(esp) do
+                        drawing.Visible = false
+                    end
+                end
+            else
+                for _, drawing in pairs(esp) do
+                    drawing.Visible = false
+                end
+            end
+        else
+            for _, drawing in pairs(esp) do
+                drawing.Visible = false
+            end
+        end
+    end
+end)
+
+
+for _, player in ipairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        Utility.func.createEsp(player)
+    end
+end
+
+
+Players.PlayerAdded:Connect(function(player)
+    if player ~= LocalPlayer then
+        Utility.func.createEsp(player)
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    Utility.func.removeEsp(player)
+end)
+
+local tvis = true
+local cvis = true
+VisualsRendering = LPH_NO_VIRTUALIZE(function()
+    blunt.Position = UserInputService:GetMouseLocation()
+    
+    local Target
+
+    if getgenv().hvh.Main.Type == "FOV" then
+        Target = Utility.func.get_closest()
+    elseif getgenv().hvh.Main.Type == "Target" then
+        Target = Utility.Target
+    end
+
+    if Target and Target.Character then
+        local endpoint = Utility.func.Future(Target) 
+        if endpoint then
+            local pos, onscreen = Camera:WorldToViewportPoint(endpoint)
+            local MousePos = UserInputService:GetMouseLocation()
+
+            Utility.draw.c.Position = Utility.func.lerp(Utility.draw.c.Position, Vector2.new(pos.X, pos.Y), 0.3)
+            Utility.draw.c.Visible = cvis
+
+            Utility.draw.t.From = Utility.func.lerp(Utility.draw.t.From, MousePos, 0.3)
+            Utility.draw.t.To = Utility.func.lerp(Utility.draw.t.To, Vector2.new(pos.X, pos.Y), 0.3)
+            Utility.draw.t.Visible = tvis
+        else
+            Utility.draw.c.Visible = false
+            Utility.draw.t.Visible = false
+        end
+    else
+        Utility.draw.c.Visible = false
+        Utility.draw.t.Visible = false
+    end
+end)
+
+
+HeartbeatConn = r_s.Heartbeat:Connect(LPH_NO_VIRTUALIZE(function()
+    Utility.func.ViewTarget()
+    Utility.func.Movement()
+    Utility.func.lookat()
+    Utility.func.ForceField()
+    Utility.func.ToolChams()
+    Utility.func.AntiStomp()
+    Utility.func.AimBotFormula()
+    Utility.func.RemoveFireRate()
+    Utility.func.RemoveJumpCooldown()
+    Utility.autoreload()
+end))
+
+PreSimulationConn = r_s.PreSimulation:Connect(LPH_NO_VIRTUALIZE(function()
+    Utility.func.TrackPlayersAmmo()
+    Utility.func.TrackPlayerHealth()
+    Utility.autostomp()
+end))
+
+PostSimulationConn = r_s.PostSimulation:Connect(function()
+    Utility.func.updateEsp()
+    VisualsRendering()
+end)
+
+-- New example script written by wally
+-- You can suggest changes with a pull request or something
+local repo = 'https://raw.githubusercontent.com/violin-suzutsuki/LinoriaLib/main/'
+
+local Library = loadstring(game:HttpGet(repo .. 'Library.lua'))()
+local ThemeManager = loadstring(game:HttpGet(repo .. 'addons/ThemeManager.lua'))()
+local SaveManager = loadstring(game:HttpGet(repo .. 'addons/SaveManager.lua'))()
+
+local Window = Library:CreateWindow({
+    Title = '                          monkey butt                       ', 
+    TitleAlign = Enum.TextXAlignment.Center, 
+    Center = true,
+    AutoShow = true,
+    TabPadding = 8,
+    MenuFadeTime = 0.1
+})
+
+-- CALLBACK NOTE:
+-- Passing in callback functions via the initial element parameters (i.e. Callback = function(Value)...) works
+-- HOWEVER, using Toggles/Options.INDEX:OnChanged(function(Value) ... ) is the RECOMMENDED way to do this.
+-- I strongly recommend decoupling UI code from logic code. i.e. Create your UI elements FIRST, and THEN setup :OnChanged functions later.
+
+-- You do not have to set your tabs & groups up this way, just a prefrence.
+local Tabs = {
+    -- Creates a new tab titled Main
+    Main = Window:AddTab('Main'),
+    Visual = Window:AddTab('Visuals'),
+    Auto = Window:AddTab("Automation"),
+    Players = Window:AddTab('Players'),
+    Misc = Window:AddTab("Misc"),
+    ['UI Settings'] = Window:AddTab('UI Settings'),
+}
+
+
+local Left = Tabs.Main:AddLeftGroupbox('Silent Aim')
+local Exploit = Tabs.Main:AddLeftGroupbox('Exploit')
+local Right = Tabs.Main:AddRightGroupbox('Aimbot')
+local AutobuyUI = Tabs.Auto:AddRightGroupbox('Autobuy')
+local autobuyActive = false
+local savedPosition = nil
+local autobuyLoop = nil
+local autoReloadEnabled = true
+
+local function getShopItems()
+    local items = {}
+    local seen = {}
+    if Workspace:FindFirstChild("Ignored") and Workspace.Ignored:FindFirstChild("Shop") then
+        for _, obj in ipairs(Workspace.Ignored.Shop:GetDescendants()) do
+            if obj:IsA("ClickDetector") and obj.Parent and not seen[obj.Parent.Name] then
+                seen[obj.Parent.Name] = true
+                table.insert(items, obj.Parent.Name)
+            end
+        end
+    end
+    return items
+end
+
+-- Da Hood item list (dynamically loaded)
+local DaHoodItems = getShopItems()
+
+local selectedItem = DaHoodItems[1] or "Revolver"
+
+AutobuyUI:AddDropdown('AutobuyDropdown', {
+    Values = DaHoodItems,
+    Default = 1,
+    Multi = false,
+    Text = 'Select Item',
+    Tooltip = 'Choose an item to buy',
+    Callback = function(Value)
+        selectedItem = Value
+    end
+})
+
+AutobuyUI:AddButton('Refresh Items', function()
+    DaHoodItems = getShopItems()
+    Options.AutobuyDropdown.Values = DaHoodItems
+    Options.AutobuyDropdown:Refresh()
+    if #DaHoodItems > 0 then
+        selectedItem = DaHoodItems[1]
+    end
+end)
+
+AutobuyUI:AddToggle('AutobuyToggle', {
+    Text = 'Enable Autobuy',
+    Default = false,
+    Tooltip = 'Teleport to selected item and continuously buy until disabled',
+    Callback = function(Value)
+        autobuyActive = Value
+        if Value then
+            local char = LocalPlayer.Character
+            if not char then return end
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
+            savedPosition = root.CFrame
+            for _, obj in ipairs(Workspace:GetDescendants()) do
+                if obj:IsA('ClickDetector') and obj.Parent and obj.Parent.Name == selectedItem then
+                    if obj.Parent:IsA("Model") then
+                        root.CFrame = obj.Parent:GetPivot()
+                    else
+                        root.CFrame = obj.Parent.CFrame
+                    end
+                    autobuyLoop = task.spawn(function()
+                        while autobuyActive do
+                            fireclickdetector(obj)
+                            task.wait(0.5)
+                        end
+                    end)
+                    break
+                end
+            end
+        else
+            if autobuyLoop then
+                task.cancel(autobuyLoop)
+                autobuyLoop = nil
+            end
+            local char = LocalPlayer.Character
+            if char then
+                local root = char:FindFirstChild("HumanoidRootPart")
+                if root and savedPosition then
+                    root.CFrame = savedPosition
+                    savedPosition = nil
+                end
+            end
+        end
+    end
+})
+
+AutobuyUI:AddButton('Buy Selected Item', function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+    local currentPos = root.CFrame
+    local itemFound = false
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA('ClickDetector') and obj.Parent and obj.Parent.Name == selectedItem then
+            if obj.Parent:IsA("Model") then
+                root.CFrame = obj.Parent:GetPivot()
+            else
+                root.CFrame = obj.Parent.CFrame
+            end
+            task.wait(0.5)
+            fireclickdetector(obj)
+            itemFound = true
+            break
+        end
+    end
+    task.wait(0.2)
+    root.CFrame = currentPos
+end)
+local Esp = Tabs.Visual:AddLeftGroupbox('Esp')
+local hd = Tabs.Visual:AddLeftGroupbox('Hit Detection')
+local chec = Tabs.Players:AddLeftGroupbox('Checks')
+local plr = Tabs.Players:AddLeftGroupbox('player')
+local TargetStrafeUI = Tabs.Main:AddRightGroupbox('Target Strafe')
+
+plr:AddToggle('MyToggle', {
+    Text = 'Speed',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Player.Enabled = Value
+    end
+})
+TargetStrafeUI:AddToggle('TargetStrafeToggle', {
+    Text = 'Enable Target Strafe',
+    Default = false,
+    Tooltip = 'Move in a circle around locked target',
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafe = Value
+    end
+})
+TargetStrafeUI:AddToggle('TargetStrafeRandomMode', {
+    Text = 'Random Mode',
+    Default = false,
+    Tooltip = 'Move randomly around target',
+    Callback = function(Value)
+        Utility.TargetStrafeRandomMode = Value
+    end
+})
+TargetStrafeUI:AddInput('TargetStrafeRandomModeKeybind', {
+    Default = 'R',
+    Numeric = false,
+    Finished = false,
+    Text = 'Random Mode Keybind',
+    Tooltip = 'Key to toggle random mode',
+    Placeholder = 'Keybind',
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafeRandomModeKeybind = Value
+    end
+})
+TargetStrafeUI:AddSlider('TargetStrafeRandomisation', {
+    Text = 'Randomisation',
+    Default = 5,
+    Min = 1,
+    Max = 30,
+    Rounding = 1,
+    Compact = false,
+    Callback = function(Value)
+        Utility.TargetStrafeRandomisation = Value
+    end
+})
+TargetStrafeUI:AddInput('TargetStrafeKeybind', {
+    Default = 'X',
+    Numeric = false,
+    Finished = false,
+    Text = 'Strafe Toggle Keybind',
+    Tooltip = 'Key to toggle target strafe',
+    Placeholder = 'Keybind',
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafeKeybind = Value
+    end
+})
+TargetStrafeUI:AddInput('TargetStrafeUnlockKeybind', {
+    Default = 'L',
+    Numeric = false,
+    Finished = false,
+    Text = 'Unlock Target Keybind',
+    Tooltip = 'Key to unlock/reset target',
+    Placeholder = 'Keybind',
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafeUnlockKeybind = Value
+    end
+})
+TargetStrafeUI:AddSlider('TargetStrafeRadius', {
+    Text = 'Strafe Radius',
+    Default = 7,
+    Min = 2,
+    Max = 20,
+    Rounding = 1,
+    Compact = false,
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafeRadius = Value
+    end
+})
+TargetStrafeUI:AddSlider('TargetStrafeSpeed', {
+    Text = 'Strafe Speed',
+    Default = 2,
+    Min = 1,
+    Max = 50,
+    Rounding = 1,
+    Compact = false,
+    Callback = function(Value)
+        getgenv().hvh.Player.TargetStrafeSpeed = Value
+    end
+})
+TargetStrafeUI:AddDropdown('TargetStrafeDirection', {
+    Values = { 'Right', 'Left' },
+    Default = 1,
+    Multi = false,
+    Text = 'Strafe Direction',
+    Tooltip = 'Direction to strafe around target',
+    Callback = function(Value)
+        Utility.TargetStrafeDirection = (Value == 'Left') and -1 or 1
+    end
+})
+plr:AddInput('MyTextbox', {
+    Default = 'Keybind',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Speed Stomp keybind',
+    Tooltip = 'Current Keybind atm', -- Information shown when you hover over the textbox
+
+    Placeholder = 'Keybind', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Player.Keybind = Value
+    end
+})
+plr:AddDropdown('Type', {
+    Values = { 'Flight', 'Speed'},
+    Default = 1, 
+    Multi = false, 
+
+    Text = 'speed method',
+    Tooltip = 'This is a tooltip', 
+
+    Callback = function(Value)
+        getgenv().hvh.Player.CFrameMethod = Value
+    end
+})
+plr:AddSlider('MySlider', {
+    Text = 'Speed Values',
+    Default = 0,
+    Min = 0,
+    Max = 10,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        getgenv().hvh.Player.CFrameSpeed = Value
+    end
+})
+plr:AddToggle('MyToggle', {
+    Text = 'ForceField BasePart',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Player.ForceField = Value
+    end
+})
+
+plr:AddLabel('Color'):AddColorPicker('ColorPicker', {
+    Default = Color3.new(1, 1, 1), -- Bright green
+    Title = 'Some color', -- Optional. Allows you to have a custom color picker title (when you open it)
+    Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
+
+    Callback = function(Value)
+       getgenv().hvh.Player.ForceFieldColor = Value
+    end
+})
+
+plr:AddButton('Select Target', function()
+    Utility.Target = Utility.func.get_closest()
+    if Utility.Target then
+        Library:Notify("Target: " .. Utility.Target.DisplayName, 2)
+    else
+        Library:Notify("No target found", 2)
+    end
+end)
+
+plr:AddButton('Teleport To Target', function()
+    if Utility.Target and Utility.Target.Character and Utility.Target.Character:FindFirstChild("HumanoidRootPart") then
+        LocalRootPart.CFrame = Utility.Target.Character.HumanoidRootPart.CFrame
+        Library:Notify("Teleported to " .. Utility.Target.DisplayName, 2)
+    else
+        Library:Notify("No valid target", 2)
+    end
+end)
+
+plr:AddToggle('Spectate', {
+    Text = 'Spectate Target',
+    Default = false,
+    Tooltip = 'Spectate the selected target',
+    Callback = function(Value)
+        getgenv().hvh.Main.View = Value
+    end
+})
+chec:AddToggle('MyToggle', {
+    Text = 'Anti Stomp',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Checks.AntiStomp = Value
+    end
+})
+chec:AddInput('MyTextbox', {
+    Default = 'Keybind',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Anti Stomp keybind',
+    Tooltip = 'Input Keybind', -- Information shown when you hover over the textbox
+
+    Placeholder = 'Keybind', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Checks.AntiStompKeybind = Value
+    end
+})
+chec:AddSlider('MySlider', {
+    Text = 'Anti Stomp Duration',
+    Default = 0,
+    Min = 0,
+    Max = 100,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        getgenv().hvh.Checks.AntiStompDelay = Value
+    end
+})
+
+
+hd:AddToggle('MyToggle', {
+    Text = 'CustomSounds',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.CustomSounds.Enabled = Value
+    end
+})
+
+hd:AddSlider('MySlider', {
+    Text = 'Sounds Volume',
+    Default = 0,
+    Min = 0,
+    Max = 100,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        getgenv().hvh.CustomSounds.Volume = Value
+    end
+})
+local toolchams = Tabs.Visual:AddLeftGroupbox('Tool Chams')
+
+toolchams:AddToggle('ToolChamsToggle', {
+    Text = 'Enable Tool Chams',
+    Default = false,
+    Tooltip = 'Apply chams to equipped tools',
+    Callback = function(Value)
+        getgenv().hvh.ToolChams.Enabled = Value
+    end
+})
+
+toolchams:AddToggle('ToolChamsRainbow', {
+    Text = 'Rainbow Mode',
+    Default = false,
+    Tooltip = 'Cycle through rainbow colors',
+    Callback = function(Value)
+        getgenv().hvh.ToolChams.Rainbow = Value
+    end
+})
+
+toolchams:AddDropdown('ToolChamsMaterial', {
+    Values = {"ForceField", "Neon", "SmoothPlastic", "Plastic"},
+    Default = 1,
+    Multi = false,
+    Text = 'Material',
+    Tooltip = 'Choose the material for tool chams',
+    Callback = function(Value)
+        getgenv().hvh.ToolChams.Material = Value
+    end
+})
+
+toolchams:AddLabel('Color'):AddColorPicker('ToolChamsColorPicker', {
+    Default = Color3.new(1, 1, 1),
+    Title = 'Tool Chams Color',
+    Transparency = 0,
+    Callback = function(Value)
+        getgenv().hvh.ToolChams.Color = Value
+    end
+})
+
+hd:AddDropdown('Type', {
+     Values = { 
+        'RIFK7', 'Bubble', 'Minecraft', 'Cod', 'Bameware', 'Neverlose', 
+        'Gamesense', 'Rust', 'UWU', 'Bat', 'Lazer', 'Fatality', 'XP' 
+    },
+    Default = 1, 
+    Multi = false, 
+
+    Text = 'Sounds Name',
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.CustomSounds.Type = Value
+    end
+})
+
+hd:AddToggle('MyToggle', {
+    Text = 'Hit Chams',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.HitChams.Enabled = Value
+    end
+})
+hd:AddToggle('MyToggle', {
+    Text = 'Rainbow Color',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.HitChams.Rainbow = Value
+    end
+})
+hd:AddDropdown('Type', {
+    Values = { 'BasePart', 'Clone'},
+    Default = 1, 
+    Multi = false, 
+
+    Text = 'hithchams method',
+    Tooltip = 'This is a tooltip', 
+
+    Callback = function(Value)
+        getgenv().hvh.HitChams.Method = Value
+    end
+})
+hd:AddSlider('MySlider', {
+    Text = 'HitChams Duration',
+    Default = 0,
+    Min = 0,
+    Max = 10,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        getgenv().hvh.HitChams.Duration = Value
+    end
+})
+hd:AddLabel('Color'):AddColorPicker('ColorPicker', {
+    Default = Color3.new(1, 1, 1), -- Bright green
+    Title = 'Some color', -- Optional. Allows you to have a custom color picker title (when you open it)
+    Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
+
+    Callback = function(Value)
+       getgenv().hvh.HitChams.Color = Value
+    end
+})
+Left:AddDropdown('Type', {
+    Values = { 'Target', 'FOV'},
+    Default = 2, 
+    Multi = false, 
+
+    Text = 'Type',
+    Tooltip = 'This is a tooltip', 
+
+    Callback = function(Value)
+        getgenv().hvh.Main.Type = Value
+    end
+})
+Left:AddDropdown('Part to Shoot at', {
+    Values = { 
+        "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso"
+    },
+    Default = 1, 
+    Multi = false, 
+
+    Text = 'BodyParts',
+    Tooltip = 'This is a tooltip', 
+
+    Callback = function(Value)
+        getgenv().hvh.Main.Part = Value
+    end
+})
+Right:AddToggle('MyToggle', {
+    Text = 'Aimbot',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Main.Aimbot = Value
+    end
+})
+
+
+Right:AddDropdown('Parts', {
+    Values = { 
+        "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso"
+    },
+    Default = 1, 
+    Multi = false, 
+
+    Text = 'BodyParts',
+    Tooltip = 'This is a tooltip', 
+
+    Callback = function(Value)
+        getgenv().hvh.Main.AimbotParts = Value
+    end
+})
+Right:AddInput('MyTextbox', {
+    Default = 'Keybind',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Camlock keybind',
+    Tooltip = 'Current Keybind atm', -- Information shown when you hover over the textbox
+
+    Placeholder = 'Keybind', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Main.AimbotKeybind = Value
+    end
+})
+Right:AddInput('MyTextbox', {
+    Default = 'Predictions',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Pred',
+    Tooltip = 'PREDICTIONS', -- Information shown when you hover over the textbox
+
+    Placeholder = 'pred', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Main.AimbotPred = Value
+    end
+})
+Right:AddInput('MyTextbox', {
+    Default = 'Smoothness',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'smoothing',
+    Tooltip = 'Smoothness', -- Information shown when you hover over the textbox
+
+    Placeholder = 'smooth', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Main.Smoothness = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Esp',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.Enabled = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Box',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowBox = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Name',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowName = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Health',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowHealth = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Armor',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowArmor = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Show Distance',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowDistance = Value
+    end
+})
+Esp:AddToggle('MyToggle', {
+    Text = 'Tool ESP',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Esp.ShowTool = Value
+    end
+})
+
+
+Left:AddToggle('MyToggle', {
+    Text = 'Silent aim',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        getgenv().hvh.Main.TargetAim = Value
+    end
+})
+
+Left:AddInput('MyTextbox', {
+    Default = 'Keybind',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Silent Aim Keybind',
+    Tooltip = 'Input Keybind Here', -- Information shown when you hover over the textbox
+
+    Placeholder = 'Keybind', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Main.Keybinds = Value
+    end
+})
+Left:AddInput('MyTextbox', {
+    Default = 'Predidctions',
+    Numeric = false, -- true / false, only allows numbers
+    Finished = false, -- true / false, only calls callback when you press enter
+
+    Text = 'Prediction',
+    Tooltip = '', -- Information shown when you hover over the textbox
+
+    Placeholder = 'Pred', -- placeholder text when the box is empty
+    
+    Callback = function(Value)
+        getgenv().hvh.Main.Predictions = Value
+    end
+})
+Left:AddToggle('MyToggle', {
+    Text = 'Show Fov ',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        blunt.Visible = Value
+    end
+})
+Left:AddToggle('MyToggle', {
+    Text = 'Filled Fov ',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        blunt.Filled = Value
+    end
+})
+Left:AddSlider('MySlider', {
+    Text = 'Radius',
+    Default = 0,
+    Min = 0,
+    Max = 1000,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        blunt.Radius = Value
+    end
+})
+
+Left:AddSlider('MySlider', {
+    Text = 'Thickness',
+    Default = 0,
+    Min = 0,
+    Max = 5,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        blunt.Thickness = Value
+    end
+})
+
+Left:AddSlider('MySlider', {
+    Text = 'Transparency',
+    Default = 0,
+    Min = 0.1,
+    Max = 1,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+     blunt.Transparency = Value
+    end
+})
+Left:AddLabel('Color'):AddColorPicker('ColorPicker', {
+    Default = Color3.new(1, 1, 1), -- Bright green
+    Title = 'Some color', -- Optional. Allows you to have a custom color picker title (when you open it)
+    Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
+
+    Callback = function(Value)
+       blunt.Color = Value
+    end
+})
+
+Left:AddToggle('MyToggle', {
+    Text = 'ShowTracer',
+    Default = false, 
+    Tooltip = '', 
+
+    Callback = function(Value)
+        tvis = Value
+    end
+})
+Left:AddSlider('MySlider', {
+    Text = 'Tracer Thickness',
+    Default = 0,
+    Min = 0,
+    Max = 5,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        Utility.draw.t.Thickness = Value
+    end
+})
+
+Left:AddSlider('MySlider', {
+    Text = 'Tracer Transparency',
+    Default = 0,
+    Min = 0,
+    Max = 5,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        Utility.draw.t.Transparency = Value
+    end
+})
+Left:AddLabel('Color'):AddColorPicker('ColorPicker', {
+    Default = Color3.new(1, 1, 1), -- Bright green
+    Title = 'Some color', -- Optional. Allows you to have a custom color picker title (when you open it)
+    Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
+
+    Callback = function(Value)
+       Utility.draw.t.Color = Value
+    end
+})
+Left:AddToggle('MyToggle', {
+    Text = 'Show Circle',
+    Default = false, 
+    Tooltip = '',
+
+    Callback = function(Value)
+        cvis= Value
+    end
+})
+Left:AddSlider('MySlider', {
+    Text = 'Circle radius',
+    Default = 0,
+    Min = 0,
+    Max = 50,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+        Utility.draw.c.Radius = Value
+    end
+})
+
+Left:AddSlider('MySlider', {
+    Text = 'Circle Thickness',
+    Default = 0,
+    Min = 0,
+    Max = 5,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+         Utility.draw.c.Thickness = Value
+    end
+})
+
+Left:AddSlider('MySlider', {
+    Text = 'Circle Transparency',
+    Default = 0,
+    Min = 0,
+    Max = 5,
+    Rounding = 1,
+    Compact = false,
+
+    Callback = function(Value)
+         Utility.draw.c.Transparency = Value
+    end
+})
+Left:AddLabel('Color'):AddColorPicker('ColorPicker', {
+    Default = Color3.new(1, 1, 1), -- Bright green
+    Title = 'Some color', -- Optional. Allows you to have a custom color picker title (when you open it)
+    Transparency = 0, -- Optional. Enables transparency changing for this color picker (leave as nil to disable)
+
+    Callback = function(Value)
+       Utility.draw.c.Color = Value
+    end
+})
+
+
+local FrameTimer = tick()
+local FrameCounter = 0
+local FPS = 60
+
+local gameName = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
+local localPlayerName = game.Players.LocalPlayer.DisplayName
+
+local WatermarkConnection = game:GetService('RunService').RenderStepped:Connect(function()
+    FrameCounter = FrameCounter + 1
+
+    if (tick() - FrameTimer) >= 1 then
+        FPS = FrameCounter
+        FrameTimer = tick()
+        FrameCounter = 0
+    end
+
+    Library:SetWatermark(('Game: %s | Player: %s | .gg/poems | %s fps | %s ms'):format(
+        gameName,
+        localPlayerName,
+        math.floor(FPS),
+        math.floor(game:GetService('Stats').Network.ServerStatsItem['Data Ping']:GetValue())
+    ))
+end)
+
+
+Library.KeybindFrame.Visible = false; -- todo: add a function for this
+
+Library:OnUnload(function()
+    WatermarkConnection:Disconnect()
+
+    print('Unloaded!')
+    Library.Unloaded = true
+end)
+
+-- UI Settings
+local MenuGroup = Tabs['UI Settings']:AddLeftGroupbox('Menu')
+
+-- I set NoUI so it does not show up in the keybinds menu
+MenuGroup:AddButton('Unload', function() Library:Unload() end)
+MenuGroup:AddLabel('Menu bind'):AddKeyPicker('MenuKeybind', { Default = 'End', NoUI = true, Text = 'Menu keybind' })
+
+Library.ToggleKeybind = Options.MenuKeybind -- Allows you to have a custom keybind for the menu
+
+-- Addons:
+-- SaveManager (Allows you to have a configuration system)
+-- ThemeManager (Allows you to have a menu theme system)
+
+-- Hand the library over to our managers
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+
+-- Ignore keys that are used by ThemeManager.
+-- (we dont want configs to save themes, do we?)
+SaveManager:IgnoreThemeSettings()
+
+-- Adds our MenuKeybind to the ignore list
+-- (do you want each config to have a different menu key? probably not.)
+SaveManager:SetIgnoreIndexes({ 'MenuKeybind' })
+
+-- use case for doing it this way:
+-- a script hub could have themes in a global folder
+-- and game configs in a separate folder per game
+ThemeManager:SetFolder('MyScriptHub')
+SaveManager:SetFolder('MyScriptHub/specific-game')
+
+SaveManager:BuildConfigSection(Tabs['UI Settings'])
+
+
+ThemeManager:ApplyToTab(Tabs['UI Settings'])
+
+
+SaveManager:LoadAutoloadConfig()
